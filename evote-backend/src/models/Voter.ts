@@ -8,8 +8,8 @@ const VoterSchema = new Schema({
   rollno: { type: String, index: true },
   dept: { type: String, index: true },
   year: { type: String, index: true },
-  // Optional contacts
-  email: { type: String, index: true, sparse: true },
+  // Contact information (email now mandatory for notifications)
+  email: { type: String, required: true, lowercase: true, trim: true, index: true },
   phone: { type: String, index: true, sparse: true },
   // Eligibility and references
   eligible: { type: Boolean, default: true, index: true },

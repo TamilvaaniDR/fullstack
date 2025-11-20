@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Box, Container, Typography, Card, CardContent, TextField, Button, Alert, CircularProgress, Chip, Divider, Menu, MenuItem, ListItemIcon, IconButton, Tooltip } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { useNavigate } from 'react-router-dom';
@@ -55,7 +55,8 @@ const VoterDashboard: React.FC = () => {
     localStorage.removeItem('voterOtpHistory');
   };
 
-  const fetchMe = async (token: string) => {
+
+  const fetchMe = useCallback(async (token: string) => {
     try {
       setLoading(true);
       setError('');
@@ -77,28 +78,24 @@ const VoterDashboard: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [setVoter, setRunning, setUpcoming, setClosed, setStep, setLoading, setError]);
 
   useEffect(() => {
     if (voterToken) {
       fetchMe(voterToken);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voterToken]);
+  }, [voterToken, fetchMe]);
 
   const startLogin = async () => {
     try {
       setLoading(true);
       setError('');
-      console.log(`[DEBUG] Starting login for identifier: ${identifier}`);
       const res = await voterAPI.loginStart(identifier);
-      console.log(`[DEBUG] Login start response:`, res);
       setDevOtp(res.devOtp || null);
       setDeliveryMethod(res.deliveryMethod || 'console');
       saveOtpToHistory(identifier, res.devOtp || null, res.deliveryMethod);
       setStep('verify');
     } catch (e: any) {
-      console.error(`[DEBUG] Login start error:`, e);
       setError(e?.response?.data?.error || 'Failed to start login');
     } finally {
       setLoading(false);
@@ -109,13 +106,10 @@ const VoterDashboard: React.FC = () => {
     try {
       setLoading(true);
       setError('');
-      console.log(`[DEBUG] Verifying OTP for identifier: ${identifier}, OTP: ${otp}`);
       const res = await voterAPI.loginVerify(identifier, otp);
-      console.log(`[DEBUG] Login verify response:`, res);
       setVoterToken(res.token);
       setStep('ready');
     } catch (e: any) {
-      console.error(`[DEBUG] Login verify error:`, e);
       setError(e?.response?.data?.error || 'Failed to verify OTP');
     } finally {
       setLoading(false);
@@ -126,14 +120,11 @@ const VoterDashboard: React.FC = () => {
     try {
       setLoading(true);
       setError('');
-      console.log(`[DEBUG] Regenerating OTP for identifier: ${identifier}`);
       const res = await voterAPI.regenerateOtp(identifier);
-      console.log(`[DEBUG] Regenerate OTP response:`, res);
       setDevOtp(res.devOtp || null);
       setDeliveryMethod(res.deliveryMethod || 'console');
       saveOtpToHistory(identifier, res.devOtp || null, res.deliveryMethod);
     } catch (e: any) {
-      console.error(`[DEBUG] Regenerate OTP error:`, e);
       setError(e?.response?.data?.error || 'Failed to regenerate OTP');
     } finally {
       setLoading(false);
@@ -150,8 +141,10 @@ const VoterDashboard: React.FC = () => {
   };
 
   const Section: React.FC<{ title: string; items: Election[]; showVote?: boolean; showResults?: boolean }>= ({ title, items, showVote, showResults }) => (
-    <Box sx={{ mt: 2 }}>
-      <Typography variant="h6" sx={{ mb: 1 }}>{title} ({items.length})</Typography>
+    <Box sx={{ mt: 3 }}>
+      <Typography variant="h5" sx={{ mb: 3, fontWeight: 600, color: '#333' }}>
+        {title} <Typography component="span" variant="h6" sx={{ color: 'text.secondary', fontWeight: 400 }}>({items.length})</Typography>
+      </Typography>
       {items.length === 0 ? (
         <Alert severity="info">No elections assigned to you</Alert>
       ) : (
@@ -169,9 +162,16 @@ const VoterDashboard: React.FC = () => {
                 <Card sx={{ 
                   border: isActive ? '2px solid' : '1px solid',
                   borderColor: isActive ? 'success.main' : 'divider',
-                  bgcolor: isActive ? 'success.50' : 'background.paper'
+                  bgcolor: isActive ? 'rgba(46, 125, 50, 0.05)' : 'background.paper',
+                  boxShadow: isActive ? '0 8px 24px rgba(46, 125, 50, 0.2)' : '0 4px 12px rgba(0,0,0,0.08)',
+                  borderRadius: 3,
+                  transition: 'all 0.3s ease',
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: isActive ? '0 12px 32px rgba(46, 125, 50, 0.3)' : '0 8px 20px rgba(0,0,0,0.12)',
+                  }
                 }}>
-                  <CardContent>
+                  <CardContent sx={{ p: 3 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
                       <Typography variant="subtitle1" fontWeight={600}>{e.title}</Typography>
                       <Chip 
@@ -244,24 +244,55 @@ const VoterDashboard: React.FC = () => {
   );
 
   return (
+    <Box sx={{ 
+      minHeight: '100vh',
+      background: 'linear-gradient(135deg, #f5f7fb 0%, #c3cfe2 100%)',
+      py: 4
+    }}>
     <Container maxWidth="lg">
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">My Account</Typography>
+      <Box sx={{ 
+        display: 'flex', 
+        justifyContent: 'space-between', 
+        alignItems: 'center', 
+        mb: 4,
+        p: 3,
+        borderRadius: 3,
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        color: '#ffffff',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.1)'
+      }}>
+        <Typography variant="h4" sx={{ fontWeight: 700, textShadow: '0 2px 10px rgba(0,0,0,0.2)' }}>
+          My Account
+        </Typography>
         <>
           <Button
             variant="outlined"
-            color="primary"
+            sx={{ 
+              borderColor: 'rgba(255, 255, 255, 0.5)',
+              color: '#ffffff',
+              '&:hover': {
+                borderColor: '#ffffff',
+                bgcolor: 'rgba(255, 255, 255, 0.1)'
+              }
+            }}
             endIcon={<ExpandMoreIcon />}
             onClick={openMenu}
           >
             Pages
           </Button>
           <Button
-            variant="text"
-            color="error"
+            variant="outlined"
+            sx={{ 
+              ml: 1,
+              borderColor: 'rgba(255, 255, 255, 0.5)',
+              color: '#ffffff',
+              '&:hover': {
+                borderColor: '#ffffff',
+                bgcolor: 'rgba(255, 255, 255, 0.1)'
+              }
+            }}
             startIcon={<LogoutIcon />}
             onClick={logout}
-            sx={{ ml: 1 }}
           >
             Logout
           </Button>
@@ -296,8 +327,13 @@ const VoterDashboard: React.FC = () => {
       </Box>
 
       {Object.keys(otpHistory).length > 0 && (
-        <Card sx={{ mb: 2 }}>
-          <CardContent>
+        <Card sx={{ 
+          mb: 3,
+          boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+          borderRadius: 3,
+          border: '1px solid rgba(0,0,0,0.05)'
+        }}>
+          <CardContent sx={{ p: 3 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
               <Typography variant="subtitle1">Developer OTPs</Typography>
               <Tooltip title="Clear OTP list">
@@ -335,9 +371,15 @@ const VoterDashboard: React.FC = () => {
 
       {/* Quick Actions - non-invasive enhancements */}
       {step === 'ready' && (
-        <Card sx={{ mb: 3 }}>
-          <CardContent>
-            <Typography variant="h6" sx={{ mb: 1 }}>Quick Actions</Typography>
+        <Card sx={{ 
+          mb: 3,
+          boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+          borderRadius: 3,
+          border: '1px solid rgba(0,0,0,0.05)',
+          background: 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)'
+        }}>
+          <CardContent sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Quick Actions</Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
               <Button variant="outlined" onClick={() => navigate('/home')}>Browse Elections</Button>
               <Button variant="outlined" onClick={() => navigate('/account')}>View Profile</Button>
@@ -348,9 +390,15 @@ const VoterDashboard: React.FC = () => {
       )}
 
       {step !== 'ready' && (
-        <Card sx={{ mb: 3 }}>
-          <CardContent>
-            <Typography variant="h6" gutterBottom>Login to your account</Typography>
+        <Card sx={{ 
+          mb: 3,
+          boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+          borderRadius: 3,
+          border: '1px solid rgba(0,0,0,0.05)',
+          background: 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)'
+        }}>
+          <CardContent sx={{ p: 3 }}>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600, mb: 2 }}>Login to your account</Typography>
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
               <TextField label="Voter ID / Email / Phone" value={identifier} onChange={(e) => setIdentifier(e.target.value)} size="small" />
               {step === 'identify' && (
@@ -395,18 +443,47 @@ const VoterDashboard: React.FC = () => {
 
       {step === 'ready' && voter && (
         <>
-          <Card sx={{ mb: 3 }}>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-                <AccountIcon color="primary" />
-                <Typography variant="h6">{voter.name || voter.voterId}</Typography>
+          <Card sx={{ 
+            mb: 3,
+            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+            borderRadius: 3,
+            border: '1px solid rgba(0,0,0,0.05)',
+            background: 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)'
+          }}>
+            <CardContent sx={{ p: 3 }}>
+              <Box sx={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: 2, 
+                mb: 2,
+                p: 2,
+                borderRadius: 2,
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                color: '#ffffff'
+              }}>
+                <AccountIcon sx={{ fontSize: 40 }} />
+                <Box>
+                  <Typography variant="h6" sx={{ fontWeight: 600 }}>{voter.name || voter.voterId}</Typography>
+                  <Typography variant="body2" sx={{ opacity: 0.9 }}>ID: {voter.voterId}</Typography>
+                </Box>
               </Box>
-              <Typography variant="body2" color="text.secondary">ID: {voter.voterId}</Typography>
-              {voter.email && <Typography variant="body2" color="text.secondary">Email: {voter.email}</Typography>}
-              {voter.phone && <Typography variant="body2" color="text.secondary">Phone: {voter.phone}</Typography>}
-              {(voter.dept || voter.year) && (
-                <Typography variant="body2" color="text.secondary">{voter.dept || ''} {voter.year ? `(Year ${voter.year})` : ''}</Typography>
-              )}
+              <Box sx={{ mt: 2, p: 2, bgcolor: 'rgba(102, 126, 234, 0.05)', borderRadius: 2 }}>
+                {voter.email && (
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    <strong>Email:</strong> {voter.email}
+                  </Typography>
+                )}
+                {voter.phone && (
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    <strong>Phone:</strong> {voter.phone}
+                  </Typography>
+                )}
+                {(voter.dept || voter.year) && (
+                  <Typography variant="body2" color="text.secondary">
+                    <strong>Details:</strong> {voter.dept || ''} {voter.year ? `(Year ${voter.year})` : ''}
+                  </Typography>
+                )}
+              </Box>
             </CardContent>
           </Card>
 
@@ -416,6 +493,7 @@ const VoterDashboard: React.FC = () => {
         </>
       )}
     </Container>
+    </Box>
   );
 };
 

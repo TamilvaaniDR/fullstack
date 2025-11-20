@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -48,9 +48,28 @@ const VoterHome: React.FC = () => {
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>) => setMenuAnchorEl(e.currentTarget);
   const closeMenu = () => setMenuAnchorEl(null);
 
+  const fetchElections = useCallback(async () => {
+    try {
+      setLoading(true);
+      const response = await voterAPI.getElections();
+      const all = response.elections || [];
+      setElections(all);
+      setRunningElections(all.filter(e => e.status === 'running'));
+      // results feed (published results only)
+      try {
+        const rf = await voterAPI.getResultsFeed();
+        setResultsFeed(rf.elections || []);
+      } catch {}
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Failed to load elections');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchElections();
-  }, []);
+  }, [fetchElections]);
 
   // If logged in but voter profile not loaded yet, fetch a lightweight profile
   useEffect(() => {
@@ -81,25 +100,6 @@ const VoterHome: React.FC = () => {
   useEffect(() => {
     // no-op; tick triggers rerender every second for countdowns
   }, [tick]);
-
-  const fetchElections = async () => {
-    try {
-      setLoading(true);
-      const response = await voterAPI.getElections();
-      const all = response.elections || [];
-      setElections(all);
-      setRunningElections(all.filter(e => e.status === 'running'));
-      // results feed (published results only)
-      try {
-        const rf = await voterAPI.getResultsFeed();
-        setResultsFeed(rf.elections || []);
-      } catch {}
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to load elections');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const fetchEligible = async () => {
     if (!identifier) return;
@@ -261,7 +261,7 @@ const VoterHome: React.FC = () => {
                   </Typography>
                   <Chip
                     label={election.status}
-                    color={getStatusColor(election.status) as any}
+                    color={getStatusColor(election.status) as 'default' | 'success' | 'error'}
                   />
                 </Box>
                 

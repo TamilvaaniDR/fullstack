@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Container, Tabs, Tab, Typography, Card, CardContent, Button, TextField, Alert } from '@mui/material';
 import LoginForm from '../components/Auth/LoginForm';
-import { voterAPI } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import RegisterForm from '../components/Auth/RegisterForm';
 

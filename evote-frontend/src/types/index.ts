@@ -86,6 +86,35 @@ export interface AuditLog {
   timestamp: string;
 }
 
+export interface LiveAnalytics {
+  electionId: string;
+  electionTitle: string;
+  electionDescription: string;
+  status: string;
+  startAt: string;
+  endAt: string;
+  totalVotes: number;
+  eligibleVoters: number;
+  turnout: number;
+  candidateResults: {
+    candidateId: string;
+    candidateName: string;
+    votes: number;
+    percentage: number;
+  }[];
+  recentActivity: {
+    candidateId: string;
+    candidateName: string;
+    castAt: string;
+  }[];
+  timeSeries: {
+    hour: number;
+    votes: number;
+    label: string;
+  }[];
+  lastUpdated: string;
+}
+
 
 
 

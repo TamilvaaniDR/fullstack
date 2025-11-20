@@ -4,6 +4,7 @@ import nodemailer from 'nodemailer';
 import twilio from 'twilio';
 
 const otpStore = new Map<string, { otp: string; expiresAt: number; attempts: number }>();
+const emailEnabled = () => (process.env.ENABLE_EMAIL_OTP ?? 'true').toLowerCase() !== 'false';
 
 // Email configuration
 const emailTransporter = nodemailer.createTransport({
@@ -20,6 +21,8 @@ const twilioClient = twilio(
   process.env.TWILIO_AUTH_TOKEN
 );
 
+export const emailOtpEnabled = emailEnabled;
+
 export async function generateOtp(identifier: string, voterEmail?: string, voterPhone?: string) {
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
   const expiresAt = Date.now() + 1000 * 60 * 5; // 5 minutes
@@ -28,7 +31,7 @@ export async function generateOtp(identifier: string, voterEmail?: string, voter
   otpStore.set(identifier, { otp, expiresAt, attempts });
   
   // Send OTP via Email if available
-  if (voterEmail && process.env.ENABLE_EMAIL_OTP === 'true') {
+  if (voterEmail && emailEnabled()) {
     try {
       await sendEmailOtp(voterEmail, otp);
       console.log(`[OTP] Email OTP sent to ${voterEmail}`);

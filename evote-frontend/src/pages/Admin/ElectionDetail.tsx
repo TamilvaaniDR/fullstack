@@ -114,7 +114,7 @@ const ElectionDetail: React.FC = () => {
             {election.title}
           </Typography>
           <Stack direction="row" spacing={1} alignItems="center">
-            <Chip label={election.status} color={statusColor as any} size="small" />
+            <Chip label={election.status} color={statusColor as 'default' | 'success' | 'error'} size="small" />
             <Typography variant="body2" color="text.secondary">{timeWindow()}</Typography>
           </Stack>
         </Box>
@@ -164,10 +164,10 @@ const ElectionDetail: React.FC = () => {
                 <Typography>{election.eligibleVoterCount}</Typography>
                 <Typography color="text.secondary">Turnout</Typography>
                 <Typography>{election.turnoutCount}</Typography>
-                {'voteCount' in election && (
+                {election.voteCount !== undefined && (
                   <>
                     <Typography color="text.secondary">Votes</Typography>
-                    <Typography>{(election as any).voteCount}</Typography>
+                    <Typography>{election.voteCount}</Typography>
                   </>
                 )}
                 <Typography color="text.secondary">Results</Typography>

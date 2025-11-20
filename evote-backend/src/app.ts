@@ -13,6 +13,7 @@ import {
   requestLogger, 
   createRateLimit 
 } from './middleware/security';
+import { startElectionScheduler } from './services/electionScheduler';
 
 const app = express();
 
@@ -70,8 +71,20 @@ const generalLimiter = createRateLimit(
 );
 app.use(generalLimiter);
 
-// Connect to MongoDB
-mongoConnect();
+// Connect to MongoDB + start scheduler when ready
+mongoConnect()
+  .then(() => {
+    const shouldStartScheduler =
+      (process.env.ENABLE_ELECTION_SCHEDULER ?? 'true').toLowerCase() !== 'false';
+    if (shouldStartScheduler) {
+      startElectionScheduler();
+    } else {
+      console.log('[Scheduler] Election scheduler disabled via env flag.');
+    }
+  })
+  .catch((err) => {
+    console.error('MongoDB connection failed', err);
+  });
 
 // ✅ Health-check route (for testing)
 app.get('/api/ping', (req, res) => {

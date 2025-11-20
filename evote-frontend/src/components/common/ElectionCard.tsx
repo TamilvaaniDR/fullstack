@@ -36,7 +36,7 @@ const ElectionCard: React.FC<ElectionCardProps> = ({ election, onPrimary, primar
       <CardContent>
         <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={1}>
           <Typography variant="h6">{election.title}</Typography>
-          <Chip size="small" label={election.status} color={getStatusColor(election.status) as any} />
+          <Chip size="small" label={election.status} color={getStatusColor(election.status) as 'default' | 'success' | 'error'} />
         </Box>
         {election.description && (
           <Typography variant="body2" color="text.secondary" mb={2}>{election.description}</Typography>

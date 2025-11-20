@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -13,7 +13,6 @@ import {
   DialogContent,
   DialogActions,
   TextField,
-  MenuItem,
   CircularProgress,
   Alert,
 } from '@mui/material';
@@ -22,7 +21,6 @@ import {
   Add as AddIcon,
   PlayArrow as StartIcon,
   Stop as StopIcon,
-  Edit as EditIcon,
   Visibility as ViewIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
@@ -44,21 +42,32 @@ const Elections: React.FC = () => {
   });
   const navigate = useNavigate();
 
-  useEffect(() => {
-    fetchElections();
-  }, []);
-
-  const fetchElections = async () => {
+  const fetchElections = useCallback(async (showLoader = true) => {
     try {
-      setLoading(true);
+      if (showLoader) {
+        setLoading(true);
+      }
       const response = await adminAPI.getElections();
       setElections(response.elections);
     } catch (err: any) {
       setError(err.response?.data?.error || 'Failed to load elections');
     } finally {
-      setLoading(false);
+      if (showLoader) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchElections();
+  }, [fetchElections]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchElections(false);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [fetchElections]);
 
   const handleCreateElection = async () => {
     try {
@@ -168,7 +177,7 @@ const Elections: React.FC = () => {
                   </Typography>
                   <Chip
                     label={election.status}
-                    color={getStatusColor(election.status) as any}
+                    color={getStatusColor(election.status) as 'default' | 'success' | 'error'}
                     size="small"
                   />
                 </Box>
@@ -300,10 +309,10 @@ const Elections: React.FC = () => {
               />
               <TextField
                 label="Photo URL (optional)"
-                value={(candidate as any).photoUrl || ''}
+                value={candidate.photoUrl || ''}
                 onChange={(e) => {
                   const candidates = [...newElection.candidates];
-                  (candidates[index] as any).photoUrl = e.target.value;
+                  candidates[index] = { ...candidates[index], photoUrl: e.target.value };
                   setNewElection({ ...newElection, candidates });
                 }}
                 size="small"

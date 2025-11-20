@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   Box,
   Container,
@@ -27,7 +27,7 @@ const AuditLogs: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchLogs = async (p: number) => {
+  const fetchLogs = useCallback(async (p: number) => {
     try {
       setLoading(true);
       const res = await adminAPI.getAuditLogs(p, 25);
@@ -38,12 +38,11 @@ const AuditLogs: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [setLoading, setLogs, setPages, setError]);
 
   useEffect(() => {
     fetchLogs(page);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  }, [page, fetchLogs]);
 
   return (
     <Container maxWidth="lg">

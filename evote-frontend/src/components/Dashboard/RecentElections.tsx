@@ -69,7 +69,7 @@ const RecentElections: React.FC<RecentElectionsProps> = ({ elections }) => {
                   <TableCell>
                     <Chip
                       label={election.status}
-                      color={getStatusColor(election.status) as any}
+                      color={getStatusColor(election.status) as 'default' | 'success' | 'error'}
                       size="small"
                     />
                   </TableCell>

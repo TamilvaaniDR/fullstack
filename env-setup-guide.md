@@ -18,6 +18,11 @@ EMAIL_USER=drtamilvaani2006@gmail.com
 EMAIL_PASS=your-16-character-app-password
 # Contact recipient (defaults to EMAIL_USER if omitted)
 CONTACT_EMAIL=drtamilvaani2006@gmail.com
+# Optional: From name/address override
+EMAIL_FROM="E-Voting System" <noreply@evote.local>
+# Enable election start notifications
+ENABLE_ELECTION_EMAILS=true
+NOTIFICATION_BATCH_SIZE=25
 ```
 
 ### 3. Test Email Setup
@@ -65,11 +70,16 @@ OTP_SECRET=your_otp_secret_here
 # Server Configuration
 PORT=4000
 NODE_ENV=development
+ENABLE_ELECTION_SCHEDULER=true
+ELECTION_SCHEDULER_INTERVAL_MS=60000
 
-# Email Configuration (for OTP delivery)
+# Email Configuration (for OTP delivery + notifications)
 ENABLE_EMAIL_OTP=false
 EMAIL_USER=your-email@gmail.com
 EMAIL_PASS=your-app-password
+ENABLE_ELECTION_EMAILS=false
+EMAIL_FROM="E-Voting System" <noreply@evote.local>
+NOTIFICATION_BATCH_SIZE=25
 
 # SMS Configuration (for OTP delivery via Twilio)
 ENABLE_SMS_OTP=false

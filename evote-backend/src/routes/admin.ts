@@ -9,6 +9,7 @@ import multer from 'multer';
 import { parse as parseCsv } from 'csv-parse/sync';
 import jwt from 'jsonwebtoken';
 import { validateElectionData, auditLogger } from '../middleware/security';
+import { startElectionById, closeElectionById } from '../services/electionLifecycleService';
 
 // Extend Request interface to include adminId
 declare global {
@@ -21,6 +22,15 @@ declare global {
 
 const router = Router();
 const upload = multer();
+
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
+const normalizeEmail = (value?: string | number | null) =>
+  value ? value.toString().trim().toLowerCase() : '';
+const summarizeList = (items: Array<string | number>, max = 5) => {
+  if (items.length === 0) return '';
+  const slice = items.slice(0, max).join(', ');
+  return items.length > max ? `${slice} (+${items.length - max} more)` : slice;
+};
 
 // Middleware to verify admin JWT
 const verifyAdmin = (req: Request, res: Response, next: NextFunction) => {
@@ -117,36 +127,19 @@ router.put('/elections/:id', verifyAdmin, async (req: Request, res: Response, ne
 // Start election
 router.post('/elections/:id/start', verifyAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const election = await Election.findById(req.params.id);
-    if (!election) return res.status(404).json({ error: 'Election not found' });
-
-    const now = new Date();
-    // Prevent starting if end time has already passed
-    if (election.endAt && now > (election.endAt as any)) {
-      return res.status(400).json({ error: 'Cannot start election: end time is in the past' });
-    }
-
-    // If startAt missing or in the future, set it to now to make it active immediately
-    const update: any = { status: 'running' };
-    if (!election.startAt || now < (election.startAt as any)) {
-      update.startAt = now;
-    }
-
-    const updated = await Election.findByIdAndUpdate(
-      req.params.id,
-      update,
-      { new: true }
-    );
-
-    await AuditLog.create({
-      actorType: 'admin',
+    const election = await startElectionById(req.params.id, {
       actorId: req.adminId,
-      action: 'start_election',
-      metadata: { electionId: updated!._id, title: updated!.title }
+      actorType: 'admin',
+      force: true,
     });
-
-    res.json({ election: updated });
-  } catch (err) {
+    res.json({ election });
+  } catch (err: any) {
+    if (err.message?.includes('Cannot start election')) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (err.message === 'Election not found') {
+      return res.status(404).json({ error: err.message });
+    }
     next(err);
   }
 });
@@ -154,37 +147,15 @@ router.post('/elections/:id/start', verifyAdmin, async (req: Request, res: Respo
 // End election and calculate results
 router.post('/elections/:id/end', verifyAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const election = await Election.findById(req.params.id);
-    if (!election) return res.status(404).json({ error: 'Election not found' });
-    
-    // Calculate results
-    const votes = await Vote.find({ electionId: election._id });
-    const tally: { [key: string]: number } = {};
-    
-    votes.forEach(vote => {
-      tally[vote.candidateId] = (tally[vote.candidateId] || 0) + 1;
-    });
-    
-    // Update election
-    const updatedElection = await Election.findByIdAndUpdate(
-      req.params.id,
-      { 
-        status: 'closed',
-        tally,
-        resultsPublished: true
-      },
-      { new: true }
-    );
-    
-    await AuditLog.create({
-      actorType: 'admin',
+    const election = await closeElectionById(req.params.id, {
       actorId: req.adminId,
-      action: 'end_election',
-      metadata: { electionId: election._id, title: election.title, totalVotes: votes.length }
+      actorType: 'admin',
     });
-    
-    res.json({ election: updatedElection });
-  } catch (err) {
+    res.json({ election });
+  } catch (err: any) {
+    if (err.message === 'Election not found') {
+      return res.status(404).json({ error: err.message });
+    }
     next(err);
   }
 });
@@ -246,6 +217,101 @@ router.get('/dashboard', verifyAdmin, async (req: Request, res: Response, next: 
   }
 });
 
+// Get live analytics for all elections or a specific election
+router.get('/analytics', verifyAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const electionId = req.query.electionId as string | undefined;
+    const now = new Date();
+    
+    // Get all running elections or specific election
+    const electionQuery: any = electionId 
+      ? { _id: electionId }
+      : { status: 'running', startAt: { $lte: now }, endAt: { $gte: now } };
+    
+    const elections = await Election.find(electionQuery)
+      .select('_id title description candidates startAt endAt status eligibleVoterCount');
+    
+    const analytics = await Promise.all(
+      elections.map(async (election) => {
+        // Get all votes for this election
+        const votes = await Vote.find({ electionId: election._id })
+          .sort({ castAt: -1 })
+          .select('candidateId castAt')
+          .lean();
+        
+        const totalVotes = votes.length;
+        const eligibleVoters = election.eligibleVoterCount || 0;
+        const turnout = eligibleVoters > 0 ? (totalVotes / eligibleVoters) * 100 : 0;
+        
+        // Calculate candidate-wise results
+        const candidateTally: Record<string, number> = {};
+        votes.forEach(vote => {
+          candidateTally[vote.candidateId] = (candidateTally[vote.candidateId] || 0) + 1;
+        });
+        
+        const candidateResults = (election.candidates || []).map(candidate => ({
+          candidateId: candidate.id,
+          candidateName: candidate.name || 'Unknown',
+          votes: candidateTally[candidate.id] || 0,
+          percentage: totalVotes > 0 ? ((candidateTally[candidate.id] || 0) / totalVotes) * 100 : 0
+        })).sort((a, b) => b.votes - a.votes);
+        
+        // Get recent voting activity (last 20 votes)
+        const recentActivity = votes.slice(0, 20).map(vote => ({
+          candidateId: vote.candidateId,
+          candidateName: (election.candidates || []).find(c => c.id === vote.candidateId)?.name || 'Unknown',
+          castAt: vote.castAt instanceof Date ? vote.castAt.toISOString() : (vote.castAt ? new Date(vote.castAt).toISOString() : new Date().toISOString())
+        }));
+        
+        // Get votes per hour for the last 24 hours (for time series)
+        const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        const recentVotes = votes.filter(v => {
+          const voteDate = v.castAt instanceof Date ? v.castAt : new Date(v.castAt);
+          return voteDate >= oneDayAgo;
+        });
+        const hourlyData: Record<number, number> = {};
+        
+        for (let i = 23; i >= 0; i--) {
+          const hourStart = new Date(now.getTime() - i * 60 * 60 * 1000);
+          hourStart.setMinutes(0, 0, 0);
+          const hourEnd = new Date(hourStart.getTime() + 60 * 60 * 1000);
+          const hourVotes = recentVotes.filter(v => {
+            const voteTime = v.castAt instanceof Date ? v.castAt : new Date(v.castAt);
+            return voteTime >= hourStart && voteTime < hourEnd;
+          }).length;
+          hourlyData[hourStart.getHours()] = hourVotes;
+        }
+        
+        const timeSeries = Object.entries(hourlyData).map(([hour, count]) => ({
+          hour: parseInt(hour),
+          votes: count,
+          label: `${hour.toString().padStart(2, '0')}:00`
+        })).sort((a, b) => a.hour - b.hour);
+        
+        return {
+          electionId: election._id.toString(),
+          electionTitle: election.title,
+          electionDescription: election.description || '',
+          status: election.status,
+          startAt: election.startAt instanceof Date ? election.startAt.toISOString() : election.startAt,
+          endAt: election.endAt instanceof Date ? election.endAt.toISOString() : election.endAt,
+          totalVotes,
+          eligibleVoters,
+          turnout: Math.round(turnout * 100) / 100,
+          candidateResults,
+          recentActivity,
+          timeSeries,
+          lastUpdated: now.toISOString()
+        };
+      })
+    );
+    
+    res.json({ analytics });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Upload voters CSV - expects columns: name,rollno,dept,year,email,phone,electionId
 // Backward compatible: if voterId is provided, it will be used; otherwise rollno is used as voterId
 router.post('/voters/upload', verifyAdmin, upload.single('file'), async (req: Request, res: Response, next: NextFunction) => {
@@ -280,18 +346,54 @@ router.post('/voters/upload', verifyAdmin, upload.single('file'), async (req: Re
     if (!election) return res.status(404).json({ error: 'Election not found' });
 
     // Build the desired voter set from CSV (normalize voterId)
-    const desiredDocs = records.map((r) => {
+    const missingEmailRows: number[] = [];
+    const invalidEmailRows: number[] = [];
+    const desiredDocs: Array<{
+      voterId: string;
+      name?: string;
+      rollno?: string;
+      dept?: string;
+      year?: string;
+      email: string;
+      phone?: string;
+    }> = [];
+
+    records.forEach((r, idx) => {
       const voterId = (r['voterId'] || r['rollno'] || '').toString().trim();
-      return {
+      if (!voterId) return;
+      const email = normalizeEmail(r['email']);
+      if (!email) {
+        missingEmailRows.push(idx + 2); // +2 to account for header row
+        return;
+      }
+      if (!emailRegex.test(email)) {
+        invalidEmailRows.push(idx + 2);
+        return;
+      }
+      desiredDocs.push({
         voterId,
         name: (r['name'] || '').toString().trim() || undefined,
         rollno: (r['rollno'] || voterId || '').toString().trim() || undefined,
         dept: (r['dept'] || '').toString().trim() || undefined,
         year: (r['year'] || '').toString().trim() || undefined,
-        email: r['email'] ? r['email'].toString().toLowerCase().trim() : undefined,
+        email,
         phone: r['phone'] ? r['phone'].toString().trim() : undefined,
-      };
-    }).filter(d => d.voterId);
+      });
+    });
+
+    if (missingEmailRows.length) {
+      return res.status(400).json({
+        error: 'email_required',
+        message: `Email is required for all voters. Missing on CSV rows: ${summarizeList(missingEmailRows)}`,
+      });
+    }
+
+    if (invalidEmailRows.length) {
+      return res.status(400).json({
+        error: 'email_invalid',
+        message: `One or more email addresses are invalid (CSV rows: ${summarizeList(invalidEmailRows)})`,
+      });
+    }
 
     const voterIds = desiredDocs.map(d => d.voterId);
 
@@ -389,17 +491,30 @@ router.post('/voters/add', verifyAdmin, async (req: Request, res: Response) => {
     }
 
     // Normalize docs and build bulk upserts to avoid duplicate key errors on voterId
+    const missingEmailRefs: string[] = [];
+    const invalidEmailRefs: string[] = [];
+
     const desiredDocs = voters
-      .map((v: any) => {
+      .map((v: any, idx: number) => {
         const voterId = (v.voterId || v.rollno)?.toString().trim();
         if (!voterId) return null;
+        const label = voterId || v.name?.toString().trim() || `entry #${idx + 1}`;
+        const email = normalizeEmail(v.email);
+        if (!email) {
+          missingEmailRefs.push(label);
+          return null;
+        }
+        if (!emailRegex.test(email)) {
+          invalidEmailRefs.push(label);
+          return null;
+        }
         return {
           voterId,
           name: v.name?.toString().trim(),
           rollno: (v.rollno || v.voterId)?.toString().trim(),
           dept: v.dept?.toString().trim(),
           year: v.year?.toString().trim(),
-          email: v.email ? v.email.toString().toLowerCase().trim() : undefined,
+          email,
           phone: v.phone ? v.phone.toString().trim() : undefined,
         };
       })
@@ -412,6 +527,20 @@ router.post('/voters/add', verifyAdmin, async (req: Request, res: Response) => {
         email?: string;
         phone?: string;
       }>;
+
+    if (missingEmailRefs.length) {
+      return res.status(400).json({
+        error: 'email_required',
+        message: `Email is required for voters: ${summarizeList(missingEmailRefs)}`,
+      });
+    }
+
+    if (invalidEmailRefs.length) {
+      return res.status(400).json({
+        error: 'email_invalid',
+        message: `Invalid email format for voters: ${summarizeList(invalidEmailRefs)}`,
+      });
+    }
 
     if (desiredDocs.length === 0) {
       return res.status(400).json({ error: 'No valid voters provided' });

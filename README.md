@@ -9,6 +9,7 @@ A comprehensive, secure, and professional e-voting system built with Node.js, Re
 - **Voter Authentication**: Secure OTP-based voter verification
 - **Token-based Voting**: One-time voting tokens for security
 - **Real-time Results**: Live election results and analytics
+- **Auto Scheduling**: Elections automatically start/stop at their scheduled times with manual override support
 - **Audit Logging**: Comprehensive audit trail for all actions
 
 ### Security Features
@@ -24,6 +25,7 @@ A comprehensive, secure, and professional e-voting system built with Node.js, Re
 - **Material-UI Components**: Modern, accessible UI components
 - **Real-time Updates**: Live election status and results
 - **Intuitive Interface**: Easy-to-use admin and voter interfaces
+- **Automated Notifications**: Email alerts when an election you’re eligible for starts
 
 ## 🏗️ Architecture
 
@@ -34,6 +36,7 @@ A comprehensive, secure, and professional e-voting system built with Node.js, Re
 - **Argon2**: Password hashing
 - **Helmet**: Security middleware
 - **Rate Limiting**: Request throttling
+- **Lifecycle Scheduler**: Background worker that auto-starts and auto-closes elections based on configured times
 
 ### Frontend (React + TypeScript)
 - **React 18**: Modern React with hooks
@@ -121,6 +124,10 @@ OTP_SECRET=your-otp-secret
 # Server
 PORT=4000
 FRONTEND_URL=http://localhost:3000
+
+# Election scheduler
+ENABLE_ELECTION_SCHEDULER=true
+ELECTION_SCHEDULER_INTERVAL_MS=60000
 ```
 
 ### Production Deployment

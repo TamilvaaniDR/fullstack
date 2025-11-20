@@ -40,7 +40,7 @@ const ResultsPage: React.FC = () => {
           const info = await voterAPI.getElection(electionId!);
           // info.election may have id/title/description/startAt/endAt
           setEndAt(info.election.endAt as any);
-          setTitle(info.election.title);
+          setTitle(info.election.title as string);
           setResults(null);
           setError('');
         } catch (e) {
@@ -126,7 +126,7 @@ const ResultsPage: React.FC = () => {
     );
   }
 
-  if (!results) {
+  if (!results || !results.results || results.results.length === 0) {
     return (
       <Container maxWidth="md">
         <Alert severity="info">No results available</Alert>
@@ -134,26 +134,50 @@ const ResultsPage: React.FC = () => {
     );
   }
 
-  const maxVotes = Math.max(...results.results.map(r => r.votes));
+  const maxVotes = results.results.length > 0 
+    ? Math.max(...results.results.map(r => r.votes))
+    : 0;
 
   return (
+    <Box sx={{ 
+      minHeight: '100vh',
+      background: 'linear-gradient(135deg, #f5f7fb 0%, #c3cfe2 100%)',
+      py: 4
+    }}>
     <Container maxWidth="lg">
-      <Box sx={{ mb: 4, textAlign: 'center' }}>
-        <Typography variant="h4" component="h1" gutterBottom>
+      <Box sx={{ 
+        mb: 4, 
+        textAlign: 'center',
+        p: 3,
+        borderRadius: 3,
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        color: '#ffffff',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.1)'
+      }}>
+        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700, textShadow: '0 2px 10px rgba(0,0,0,0.2)' }}>
           Election Results
         </Typography>
-        <Typography variant="h6" color="text.secondary">
+        <Typography variant="h6" sx={{ color: 'rgba(255, 255, 255, 0.9)', mb: 1 }}>
           {results.election}
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" sx={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '1.1rem' }}>
           Total Votes: {results.totalVotes}
         </Typography>
       </Box>
 
       <Grid container spacing={3}>
         <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
+          <Card sx={{ 
+            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+            borderRadius: 3,
+            border: '1px solid rgba(0,0,0,0.05)',
+            transition: 'all 0.3s ease',
+            '&:hover': {
+              transform: 'translateY(-4px)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+            }
+          }}>
+            <CardContent sx={{ p: 3 }}>
               <Typography variant="h6" gutterBottom>
                 Results Overview
               </Typography>
@@ -184,9 +208,18 @@ const ResultsPage: React.FC = () => {
         </Grid>
 
         <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
+          <Card sx={{ 
+            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+            borderRadius: 3,
+            border: '1px solid rgba(0,0,0,0.05)',
+            transition: 'all 0.3s ease',
+            '&:hover': {
+              transform: 'translateY(-4px)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+            }
+          }}>
+            <CardContent sx={{ p: 3 }}>
+              <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
                 Vote Distribution
               </Typography>
               <ResponsiveContainer width="100%" height={300}>
@@ -196,8 +229,8 @@ const ResultsPage: React.FC = () => {
                     cx="50%"
                     cy="50%"
                     labelLine={false}
-                    label={({ candidateName, votes, percent }: any) => 
-                      `${candidateName}: ${votes} (${((percent as number) * 100).toFixed(1)}%)`
+                    label={(entry: any) => 
+                      `${entry.candidateName}: ${entry.votes} (${(entry.percent * 100).toFixed(1)}%)`
                     }
                     outerRadius={80}
                     fill="#8884d8"
@@ -215,9 +248,18 @@ const ResultsPage: React.FC = () => {
         </Grid>
 
         <Grid item xs={12}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
+          <Card sx={{ 
+            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+            borderRadius: 3,
+            border: '1px solid rgba(0,0,0,0.05)',
+            transition: 'all 0.3s ease',
+            '&:hover': {
+              transform: 'translateY(-4px)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+            }
+          }}>
+            <CardContent sx={{ p: 3 }}>
+              <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
                 Detailed Results
               </Typography>
               <ResponsiveContainer width="100%" height={300}>
@@ -234,6 +276,7 @@ const ResultsPage: React.FC = () => {
         </Grid>
       </Grid>
     </Container>
+    </Box>
   );
 };
 

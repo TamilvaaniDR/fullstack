@@ -3,7 +3,7 @@ import Voter from '../models/Voter';
 import Election from '../models/Election';
 import Vote from '../models/Vote';
 import Token from '../models/Token';
-import { generateOtp, verifyOtp, regenerateOtp, hasValidOtp } from '../services/otpService';
+import { generateOtp, verifyOtp, regenerateOtp, hasValidOtp, emailOtpEnabled } from '../services/otpService';
 import { issueVotingToken } from '../services/tokenService';
 import { otpRateLimit, auditLogger, validateVoterData, validateOtp } from '../middleware/security';
 import crypto from 'crypto';
@@ -57,7 +57,7 @@ router.post('/login-start', otpRateLimit, async (req, res, next) => {
     
     // Determine delivery method
     let deliveryMethod = 'console';
-    if (voter.email && process.env.ENABLE_EMAIL_OTP === 'true') {
+    if (voter.email && emailOtpEnabled()) {
       deliveryMethod = 'email';
     } else if (voter.phone && process.env.ENABLE_SMS_OTP === 'true') {
       deliveryMethod = 'sms';
@@ -312,8 +312,12 @@ router.post('/identify', otpRateLimit, validateVoterData, auditLogger('voter_ide
       await voter.save();
     }
     
-    // generate OTP
-    const otp = generateOtp(voter.voterId + '|' + electionId);
+    // generate OTP and deliver via configured channels
+    const otp = await generateOtp(
+      voter.voterId + '|' + electionId,
+      voter.email,
+      voter.phone
+    );
     // Return OTP in non-production for local testing; never expose in production
     if (process.env.NODE_ENV && process.env.NODE_ENV.toLowerCase() === 'production') {
       res.json({ ok: true, message: 'otp_sent' });
@@ -394,7 +398,7 @@ router.post('/regenerate-otp', otpRateLimit, async (req, res, next) => {
     
     // Determine delivery method
     let deliveryMethod = 'console';
-    if (voter.email && process.env.ENABLE_EMAIL_OTP === 'true') {
+    if (voter.email && emailOtpEnabled()) {
       deliveryMethod = 'email';
     } else if (voter.phone && process.env.ENABLE_SMS_OTP === 'true') {
       deliveryMethod = 'sms';

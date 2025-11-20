@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   Box,
   Container,
   Typography,
   Card,
   CardContent,
-  Grid,
   Button,
   Alert,
   CircularProgress,
@@ -14,7 +13,6 @@ import {
   TableCell,
   TableHead,
   TableRow,
-  Paper,
   Chip,
   Dialog,
   DialogTitle,
@@ -57,11 +55,6 @@ const AllVoters: React.FC = () => {
   const [selectedVoter, setSelectedVoter] = useState<VoterWithElections | null>(null);
   const [selectedElectionsForVoter, setSelectedElectionsForVoter] = useState<string[]>([]);
 
-  useEffect(() => {
-    fetchElections();
-    fetchVoters();
-  }, [page]);
-
   const fetchElections = async () => {
     try {
       const response = await adminAPI.getElections();
@@ -71,7 +64,7 @@ const AllVoters: React.FC = () => {
     }
   };
 
-  const fetchVoters = async () => {
+  const fetchVoters = useCallback(async () => {
     try {
       setLoading(true);
       const response = await adminAPI.getAllVoters(page, 50);
@@ -83,7 +76,12 @@ const AllVoters: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page]);
+
+  useEffect(() => {
+    fetchElections();
+    fetchVoters();
+  }, [fetchVoters]);
 
   const handleAssignElections = (voter: VoterWithElections) => {
     setSelectedVoter(voter);
@@ -202,7 +200,7 @@ const AllVoters: React.FC = () => {
                               key={election._id}
                               label={election.title}
                               size="small"
-                              color={getElectionStatusColor(election.status) as any}
+                              color={getElectionStatusColor(election.status) as 'default' | 'success' | 'error'}
                               variant="outlined"
                             />
                           )) || <Typography variant="body2" color="text.secondary">None</Typography>}
@@ -269,7 +267,7 @@ const AllVoters: React.FC = () => {
                         key={value}
                         label={election?.title || value}
                         size="small"
-                        color={getElectionStatusColor(election?.status || '') as any}
+                        color={getElectionStatusColor(election?.status || '') as 'default' | 'success' | 'error'}
                       />
                     );
                   })}

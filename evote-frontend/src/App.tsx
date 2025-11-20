@@ -18,6 +18,7 @@ import AdminResults from './pages/Admin/Results';
 import ElectionDetail from './pages/Admin/ElectionDetail';
 import AuditLogs from './pages/Admin/AuditLogs';
 import Imports from './pages/Admin/Imports';
+import LiveAnalytics from './pages/Admin/LiveAnalytics';
 import VoterHome from './pages/Voter/VoterHome';
 import VotePage from './pages/Voter/VotePage';
 import ResultsPage from './pages/Voter/ResultsPage';
@@ -226,6 +227,16 @@ const App: React.FC = () => {
                 <ProtectedRoute>
                   <AdminLayout>
                     <Imports />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/analytics"
+              element={
+                <ProtectedRoute>
+                  <AdminLayout>
+                    <LiveAnalytics />
                   </AdminLayout>
                 </ProtectedRoute>
               }

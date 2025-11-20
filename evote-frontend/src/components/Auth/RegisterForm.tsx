@@ -38,7 +38,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ open, onClose }) => {
         return;
       }
       setLoading(true);
-      const res = await authAPI.register(email, password);
+      await authAPI.register(email, password);
       setSuccess('Registration successful. You can now log in.');
       setTimeout(() => {
         setLoading(false);

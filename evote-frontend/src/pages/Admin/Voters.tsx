@@ -33,6 +33,8 @@ import {
 import { adminAPI } from '../../services/api';
 import { Election, Voter } from '../../types';
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const Voters: React.FC = () => {
   const [elections, setElections] = useState<Election[]>([]);
   const [selectedElection, setSelectedElection] = useState<string>('');
@@ -106,6 +108,14 @@ const Voters: React.FC = () => {
       }
       if (!rollno || !name || !dept || !year) {
         setError('Please fill required fields: name, rollno, dept, year');
+        return;
+      }
+      if (!email) {
+        setError('Email is required for notifications');
+        return;
+      }
+      if (!emailPattern.test(email.trim())) {
+        setError('Please enter a valid email address');
         return;
       }
       await adminAPI.addVoters(selectedElection, [{ name, rollno, dept, year, email, phone }]);
@@ -210,7 +220,15 @@ const Voters: React.FC = () => {
                 <TextField fullWidth label="Year" value={year} onChange={(e) => setYear(e.target.value)} margin="dense" />
               </Stack>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                <TextField fullWidth label="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} margin="dense" />
+                <TextField
+                  fullWidth
+                  required
+                  label="Email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  margin="dense"
+                  helperText="Email is required so voters can receive election notifications."
+                />
                 <TextField fullWidth label="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} margin="dense" />
               </Stack>
               <Box sx={{ textAlign: 'right', mt: 1 }}>
@@ -223,7 +241,7 @@ const Voters: React.FC = () => {
             <CardContent>
               <Typography variant="h6" gutterBottom>Upload CSV</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Columns: name, rollno, dept, year, email, phone, electionId
+                Columns: name, rollno, dept, year, <strong>email</strong>, phone, electionId (email is required)
               </Typography>
               <Button component="label" variant="outlined" disabled={uploading}>
                 {uploading ? <CircularProgress size={22} /> : 'Choose CSV & Upload'}

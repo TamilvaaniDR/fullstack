@@ -12,8 +12,6 @@ import {
   ListItemText,
   Toolbar,
   Typography,
-  useTheme,
-  useMediaQuery,
 } from '@mui/material';
 import {
   Menu as MenuIcon,
@@ -23,6 +21,7 @@ import {
   Assessment as AssessmentIcon,
   History as HistoryIcon,
   Logout as LogoutIcon,
+  Analytics as AnalyticsIcon,
 } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -34,8 +33,6 @@ interface AdminLayoutProps {
 }
 
 const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,6 +50,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/admin/dashboard' },
     { text: 'Elections', icon: <VoteIcon />, path: '/admin/elections' },
+    { text: 'Live Analytics', icon: <AnalyticsIcon />, path: '/admin/analytics' },
     { text: 'Voters', icon: <PeopleIcon />, path: '/admin/voters' },
     { text: 'All Voters', icon: <PeopleIcon />, path: '/admin/all-voters' },
     { text: 'Results', icon: <AssessmentIcon />, path: '/admin/results' },

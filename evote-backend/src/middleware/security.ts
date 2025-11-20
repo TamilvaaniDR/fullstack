@@ -26,11 +26,25 @@ export const voteRateLimit = createRateLimit(
   'Too many voting attempts, please try again later.'
 );
 
-export const otpRateLimit = createRateLimit(
-  5 * 60 * 1000, // 5 minutes
-  3, // 3 attempts
-  'Too many OTP requests, please try again later.'
-);
+// OTP rate limit - disabled in development mode
+export const otpRateLimit = (() => {
+  // Check if development mode is enabled
+  const isDevelopmentMode = process.env.DEVELOPMENT_MODE === 'true';
+  
+  if (isDevelopmentMode) {
+    // Return a no-op middleware that bypasses rate limiting
+    return (req: Request, res: Response, next: NextFunction) => {
+      next();
+    };
+  }
+  
+  // Production: apply normal rate limits
+  return createRateLimit(
+    5 * 60 * 1000, // 5 minutes
+    3, // 3 attempts
+    'Too many OTP requests, please try again later.'
+  );
+})();
 
 // Security headers middleware
 export const securityHeaders = (req: Request, res: Response, next: NextFunction) => {

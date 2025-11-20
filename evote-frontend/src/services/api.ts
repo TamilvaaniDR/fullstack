@@ -13,11 +13,8 @@ const api = axios.create({
 // Request interceptor to add auth token
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('adminToken');
-  if (token) {
-    config.headers = {
-      ...(config.headers || {}),
-      Authorization: `Bearer ${token}`,
-    } as any;
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
@@ -91,6 +88,10 @@ export const adminAPI = {
   // Dashboard
   getDashboard: (): Promise<{ stats: DashboardStats; recentElections: Election[] }> =>
     api.get('/admin/dashboard').then(res => res.data),
+  
+  // Live Analytics
+  getLiveAnalytics: (electionId?: string): Promise<{ analytics: any[] }> =>
+    api.get(`/admin/analytics${electionId ? `?electionId=${electionId}` : ''}`).then(res => res.data),
   
   // Audit logs
   getAuditLogs: (page = 1, limit = 50): Promise<{ logs: AuditLog[]; pagination: any }> =>

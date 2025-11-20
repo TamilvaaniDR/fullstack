@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   Box,
   Container,
@@ -43,7 +43,7 @@ const Imports: React.FC = () => {
     loadElections();
   }, []);
 
-  const fetchImports = async (electionId?: string) => {
+  const fetchImports = useCallback(async (electionId?: string) => {
     try {
       setLoading(true);
       const res = await adminAPI.getVoterImports(electionId || undefined, 50);
@@ -53,14 +53,13 @@ const Imports: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [setLoading, setImports, setError]);
 
   useEffect(() => {
     fetchImports(selectedElection || undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedElection]);
+  }, [selectedElection, fetchImports]);
 
-  const electionOptions = useMemo(() => [{ _id: '', title: 'All elections' } as any, ...elections], [elections]);
+  const electionOptions = useMemo(() => [{ _id: '', title: 'All elections' } as Partial<Election>, ...elections], [elections]);
 
   return (
     <Container maxWidth="lg">

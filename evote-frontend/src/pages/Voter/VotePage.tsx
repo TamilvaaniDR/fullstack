@@ -36,13 +36,7 @@ const VotePage: React.FC = () => {
   const [votingToken, setVotingToken] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (electionId) {
-      fetchElection();
-    }
-  }, [electionId]);
-
-  const fetchElection = async () => {
+  const fetchElection = React.useCallback(async () => {
     try {
       setLoading(true);
       const response = await voterAPI.getElection(electionId!);
@@ -52,7 +46,13 @@ const VotePage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [electionId]);
+
+  useEffect(() => {
+    if (electionId) {
+      fetchElection();
+    }
+  }, [electionId, fetchElection]);
 
   const handleIdentify = async () => {
     try {
@@ -112,22 +112,47 @@ const VotePage: React.FC = () => {
   }
 
   return (
+    <Box sx={{ 
+      minHeight: '100vh',
+      background: 'linear-gradient(135deg, #f5f7fb 0%, #c3cfe2 100%)',
+      py: 4
+    }}>
     <Container maxWidth="md">
-      <Box sx={{ mb: 4, textAlign: 'center' }}>
-        <Typography variant="h4" component="h1" gutterBottom>
+      <Box sx={{ 
+        mb: 4, 
+        textAlign: 'center',
+        p: 3,
+        borderRadius: 3,
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        color: '#ffffff',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.1)'
+      }}>
+        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700, textShadow: '0 2px 10px rgba(0,0,0,0.2)' }}>
           {election.title}
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" sx={{ color: 'rgba(255, 255, 255, 0.9)', fontSize: '1.1rem' }}>
           {election.description}
         </Typography>
       </Box>
 
-      <Card>
-        <CardContent>
+      <Card sx={{ 
+        boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+        borderRadius: 3,
+        border: '1px solid rgba(0,0,0,0.05)',
+        background: 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)'
+      }}>
+        <CardContent sx={{ p: 4 }}>
           <Stepper activeStep={step} sx={{ mb: 4 }}>
             {steps.map((label) => (
               <Step key={label}>
-                <StepLabel>{label}</StepLabel>
+                <StepLabel sx={{ 
+                  '& .MuiStepLabel-label': { 
+                    fontWeight: 600,
+                    fontSize: '1rem'
+                  }
+                }}>
+                  {label}
+                </StepLabel>
               </Step>
             ))}
           </Stepper>
@@ -251,6 +276,7 @@ const VotePage: React.FC = () => {
         </CardContent>
       </Card>
     </Container>
+    </Box>
   );
 };
 
